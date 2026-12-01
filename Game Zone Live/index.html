@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Game Zone - Crack the Number</title>
+<style>
+:root{
+  --ink:#0e1128; --panel:#171b3a; --panel2:#222850; --text:#eef0ff; --muted:#9aa1d1;
+  --brass:#f2b84b; --mint:#3ddc97; --coral:#ff6b81; --ice:#7cc8ff; --c:#f2b84b;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  min-height:100vh; color:var(--text); overflow-x:hidden;
+  font-family:"Segoe UI",system-ui,sans-serif;
+  background:
+    radial-gradient(circle at 15% 10%,#2b2f6b 0,transparent 45%),
+    radial-gradient(circle at 85% 90%,#4a2358 0,transparent 45%),
+    var(--ink);
+}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--ice);outline-offset:3px}
+.hidden{display:none !important}
+
+/* floating digits in background */
+.bg{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.bg span{position:absolute;bottom:-80px;font-weight:800;color:#fff;opacity:.07;animation:rise linear infinite}
+@keyframes rise{to{transform:translateY(-120vh) rotate(25deg)}}
+
+.wrap{position:relative;z-index:1;max-width:860px;margin:0 auto;padding:22px 16px 60px}
+header{display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between;margin-bottom:22px}
+h1{margin:0;font-size:34px;letter-spacing:.5px}
+h1 small{display:block;font-size:15px;font-weight:400;color:var(--muted);letter-spacing:0;margin-top:2px}
+.stats{display:flex;gap:10px;flex-wrap:wrap;align-items:stretch}
+.chip{background:var(--panel);border:1px solid #ffffff14;border-radius:14px;padding:8px 14px;min-width:78px;text-align:center}
+.chip b{display:block;font-size:22px;color:var(--brass)}
+.chip i{font-style:normal;font-size:12px;color:var(--muted)}
+.pop{animation:pop .5s}
+@keyframes pop{40%{transform:scale(1.35)}}
+.snd{background:var(--panel);border:1px solid #ffffff14;border-radius:14px;padding:0 14px;font-size:20px}
+
+.card{background:var(--panel);border:1px solid #ffffff14;border-radius:26px;padding:26px;box-shadow:0 20px 50px #0007}
+.card.shake{animation:shake .45s}
+@keyframes shake{20%{transform:translateX(-12px)}40%{transform:translateX(10px)}60%{transform:translateX(-7px)}80%{transform:translateX(4px)}}
+
+/* menu */
+.intro{text-align:center;margin:0 0 22px}
+.intro h2{margin:0 0 6px;font-size:26px}
+.intro p{margin:0;color:var(--muted)}
+.levels{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px}
+.lvl{
+  --c:var(--mint);text-align:left;padding:22px;border-radius:20px;
+  background:linear-gradient(160deg,var(--panel2),var(--panel));
+  border:2px solid transparent;transition:transform .2s,border-color .2s,box-shadow .2s;
+}
+.lvl:hover,.lvl:focus-visible{transform:translateY(-8px) rotate(-1deg);border-color:var(--c);box-shadow:0 14px 34px color-mix(in srgb,var(--c) 35%,transparent)}
+.lvl:active{transform:scale(.97)}
+.lvl h3{margin:0 0 10px;font-size:28px;color:var(--c)}
+.lvl p{margin:4px 0;color:var(--muted)}
+.lvl .range{font-size:20px;color:var(--text);font-weight:700}
+
+/* play */
+.top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.badge{font-weight:800;font-size:20px;color:var(--c)}
+.badge span{color:var(--muted);font-weight:400;font-size:16px;margin-left:8px}
+.ghost{background:transparent;border:1px solid #ffffff30;border-radius:12px;padding:8px 14px}
+.ghost:hover{background:#ffffff12}
+.pips{display:flex;gap:8px;justify-content:center;margin:18px 0 4px}
+.pip{width:18px;height:18px;border-radius:50%;background:var(--c);box-shadow:0 0 12px var(--c);transition:.3s}
+.pip.used{background:#ffffff1c;box-shadow:none;transform:scale(.7)}
+.tries{text-align:center;color:var(--muted);font-size:14px}
+.big{
+  text-align:center;font-size:clamp(84px,22vw,140px);line-height:1.1;font-weight:800;margin:6px 0 0;
+  color:var(--brass);text-shadow:0 0 30px #f2b84b66;font-variant-numeric:tabular-nums;
+}
+.big.tick{animation:tick .18s}
+@keyframes tick{50%{transform:scale(1.08)}}
+input[type=range]{width:100%;accent-color:var(--brass);height:30px;cursor:pointer}
+.ctrl{display:flex;gap:10px;justify-content:center;align-items:center;margin-top:10px;flex-wrap:wrap}
+.step{width:52px;height:52px;border-radius:14px;border:1px solid #ffffff30;background:var(--panel2);font-size:26px}
+.step:hover{background:#2f3770}
+#num{width:130px;height:52px;font-size:26px;text-align:center;font-weight:700;border-radius:14px;border:2px solid #ffffff30;background:var(--ink);color:var(--text)}
+#num:focus{border-color:var(--brass);outline:none}
+#go{height:52px;padding:0 30px;font-size:20px;font-weight:800;border:0;border-radius:14px;color:#1b1300;background:linear-gradient(135deg,#ffd77a,var(--brass));transition:transform .15s,filter .15s}
+#go:hover{transform:translateY(-3px);filter:brightness(1.08)}
+#go:disabled{filter:grayscale(.7);cursor:wait}
+.msg{min-height:34px;margin:18px 0 8px;text-align:center;font-size:21px;font-weight:600}
+.msg.low{color:var(--ice)} .msg.high{color:var(--coral)} .msg.bad{color:var(--coral)} .msg.win{color:var(--mint)}
+.heat{display:flex;gap:6px;max-width:420px;margin:0 auto}
+.heat i{flex:1;height:14px;border-radius:8px;background:#ffffff18;transition:background .3s,box-shadow .3s}
+.heat i.on0{background:var(--ice)} .heat i.on1{background:#9be37c} .heat i.on2{background:var(--brass)} .heat i.on3{background:var(--coral);box-shadow:0 0 14px var(--coral)}
+.heatlbl{text-align:center;margin:8px 0 0;color:var(--muted);min-height:22px}
+
+.line{position:relative;height:40px;margin:30px 8px 4px}
+.track{position:absolute;left:0;right:0;top:50%;height:8px;margin-top:-4px;border-radius:6px;background:#ffffff18}
+.zone{position:absolute;top:50%;height:8px;margin-top:-4px;border-radius:6px;background:var(--mint);box-shadow:0 0 12px var(--mint);transition:left .5s,width .5s}
+.dot{position:absolute;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;border:3px solid var(--ink);animation:drop .4s}
+@keyframes drop{from{transform:translateY(-24px);opacity:0}}
+.dot.high{background:var(--coral)} .dot.low{background:var(--ice)} .dot.win{background:var(--mint);width:24px;height:24px;margin:-12px 0 0 -12px}
+.ends{display:flex;justify-content:space-between;color:var(--muted);font-size:14px;margin:0 8px}
+.cap{text-align:center;color:var(--muted);font-size:14px;margin-top:6px}
+.hist{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:16px;min-height:36px}
+.hc{padding:6px 12px;border-radius:12px;font-weight:700;background:var(--panel2);animation:drop .4s}
+.hc.high{color:var(--coral)} .hc.low{color:var(--ice)} .hc.win{color:var(--mint)}
+
+/* result */
+.overlay{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:16px;background:#05061ccc;backdrop-filter:blur(6px)}
+.result{background:var(--panel);border-radius:28px;padding:34px 28px;max-width:420px;width:100%;text-align:center;border:2px solid var(--c);box-shadow:0 0 60px color-mix(in srgb,var(--c) 40%,transparent);animation:zoom .5s cubic-bezier(.2,1.4,.4,1)}
+@keyframes zoom{from{transform:scale(.6);opacity:0}}
+.result h2{margin:0 0 8px;font-size:32px;color:var(--c)}
+.result .pts{font-size:56px;font-weight:800;color:var(--brass);margin:10px 0}
+.result p{margin:6px 0;color:var(--muted);font-size:18px}
+.result .row{display:flex;gap:10px;justify-content:center;margin-top:22px;flex-wrap:wrap}
+.result button{padding:12px 20px;border-radius:14px;border:0;font-weight:700;font-size:16px}
+.primary{background:var(--brass);color:#1b1300}
+.second{background:var(--panel2)}
+#fx{position:fixed;inset:0;z-index:70;pointer-events:none}
+.toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:80;background:var(--coral);color:#190008;font-weight:700;padding:12px 20px;border-radius:14px;max-width:90vw;text-align:center}
+footer{text-align:center;color:var(--muted);font-size:14px;margin-top:22px}
+
+/* rock paper scissors */
+.score{display:flex;justify-content:center;gap:34px;margin:18px 0 6px}
+.score div{text-align:center}
+.score b{display:block;font-size:44px;color:var(--brass)}
+.score i{font-style:normal;color:var(--muted);font-size:14px}
+.arena{display:flex;align-items:center;justify-content:center;gap:clamp(14px,6vw,50px);margin:10px 0}
+.hand{font-size:clamp(60px,18vw,110px);width:clamp(110px,30vw,170px);height:clamp(110px,30vw,170px);display:flex;align-items:center;justify-content:center;border-radius:50%;background:var(--panel2);border:3px solid #ffffff1c;transition:border-color .3s,box-shadow .3s}
+.hand.shaking{animation:fist .28s ease-in-out infinite}
+@keyframes fist{50%{transform:translateY(-22px) rotate(-8deg)}}
+.hand.win{border-color:var(--mint);box-shadow:0 0 30px var(--mint)}
+.hand.lose{border-color:var(--coral)}
+.vs{font-weight:800;font-size:24px;color:var(--muted)}
+.streak{text-align:center;min-height:26px;color:var(--brass);font-weight:700}
+.move{width:min(120px,28vw);padding:14px 6px;border-radius:18px;border:2px solid transparent;background:var(--panel2);font-size:44px;transition:transform .2s,border-color .2s}
+.move span{display:block;font-size:15px;color:var(--muted);margin-top:4px}
+.move:hover:not(:disabled){transform:translateY(-6px);border-color:var(--c)}
+.move:disabled{opacity:.5;cursor:wait}
+/* quiz */
+.qbar{display:flex;gap:6px;margin:16px 0}
+.qbar i{flex:1;height:8px;border-radius:6px;background:#ffffff18}
+.qbar i.done{background:var(--c)}
+.qbar i.now{background:var(--c);opacity:.5;animation:pulse 1s infinite alternate}
+@keyframes pulse{to{opacity:1}}
+.qtext{font-size:clamp(22px,4.5vw,30px);font-weight:700;margin:20px 0;line-height:1.3;min-height:76px}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.opt{text-align:left;padding:16px 18px;border-radius:16px;font-size:18px;background:var(--panel2);border:2px solid transparent;transition:transform .15s,border-color .2s,background .2s}
+.opt:hover:not(:disabled){transform:translateX(6px);border-color:var(--c)}
+.opt.right{background:#1c5a43;border-color:var(--mint)}
+.opt.wrong{background:#6a2434;border-color:var(--coral)}
+.opt.dim{opacity:.45}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none !important;transition:none !important}
+  .bg{display:none}
+}   
+
+html{-webkit-text-size-adjust:100%}
+body{min-height:100dvh;padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
+.levels{grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr))}
+.opts{grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr))}
+button,#num{min-height:44px}
+.overlay{overflow-y:auto}
+.result{max-height:92vh;overflow-y:auto}
+.toast{bottom:calc(20px + env(safe-area-inset-bottom))}
+
+/* big screens */
+@media (min-width:1100px){
+  .wrap{max-width:980px}
+  h1{font-size:40px}
+  .card{padding:34px}
+}
+
+/* tablet */
+@media (max-width:768px){
+  .wrap{padding:16px 12px 40px}
+  h1{font-size:30px}
+  .card{padding:20px;border-radius:22px}
+  .stats{width:100%}
+  .chip{flex:1;min-width:0}
+}
+
+/* phone */
+@media (max-width:520px){
+  header{gap:12px;margin-bottom:16px}
+  h1{font-size:26px}
+  h1 small{font-size:13px}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr) auto;gap:6px}
+  .chip{padding:6px 4px;border-radius:12px}
+  .chip b{font-size:17px}
+  .chip i{font-size:11px}
+  .snd{padding:0 10px;font-size:18px;border-radius:12px}
+  .card{padding:16px;border-radius:20px}
+  .intro h2{font-size:22px}
+  .lvl{padding:16px}
+  .lvl h3{font-size:22px}
+  .badge{font-size:17px}
+  .badge span{display:block;margin:2px 0 0}
+  .ghost{padding:8px 12px;font-size:14px}
+  .ctrl{gap:8px}
+  .step{width:48px;height:48px}
+  #num{width:100px;height:48px;font-size:22px}
+  #go{width:100%}
+  .msg{font-size:18px}
+  .line{margin:26px 6px 4px}
+  .hc{padding:5px 10px;font-size:14px}
+  .score{gap:22px}
+  .score b{font-size:36px}
+  .arena{gap:12px}
+  .hand{width:clamp(84px,28vw,170px);height:clamp(84px,28vw,170px);font-size:clamp(44px,15vw,110px)}
+  .move{flex:1 1 0;min-width:0;max-width:130px;width:auto;font-size:36px;padding:12px 4px}
+  .qtext{min-height:0}
+  .opt{padding:14px;font-size:16px}
+  .result{padding:26px 18px}
+  .result h2{font-size:26px}
+  .result .pts{font-size:44px}
+}
+
+/* very small phones */
+@media (max-width:360px){
+  .chip b{font-size:15px}
+  h1{font-size:23px}
+}
+
+/* phone held sideways (landscape) */
+@media (max-height:500px) and (orientation:landscape){
+  .big{font-size:64px}
+  .pips{margin:8px 0 0}
+  .hand{width:90px;height:90px;font-size:48px}
+  .qtext{margin:10px 0;min-height:0}
+  .msg{margin:10px 0 6px}
+}
+
+/* touch screens: no sticky hover jumps */
+@media (hover:none){
+  .lvl:hover,.move:hover:not(:disabled),.opt:hover:not(:disabled),#go:hover{transform:none}
+}
+
+</style>
+</head>
+<body>
+<div class="bg" id="bg" aria-hidden="true"></div>
+<canvas id="fx"></canvas>
+
+<div class="wrap">
+  <header>
+    <h1 id="home" tabindex="0" style="cursor:pointer" title="Back to Game Zone">Game Zone<small>Three games. All the game logic runs in C.</small></h1>
+    <div class="stats">
+      <div class="chip"><b id="sScore">0</b><i>Score</i></div>
+      <div class="chip"><b id="sWins">0</b><i>Wins</i></div>
+      <div class="chip"><b id="sPlayed">0</b><i>Played</i></div>
+      <div class="chip"><b id="sBest">0</b><i>Best round</i></div>
+      <button class="snd" id="snd" title="Sound on or off" aria-label="Toggle sound">🔊</button>
+    </div>
+  </header>
+
+  <!-- HOME: PICK A GAME -->
+  <section class="card" id="hub">
+    <div class="intro">
+      <h2>Pick a game</h2>
+      <p>Every move you make is answered by a C program running in the background.</p>
+    </div>
+    <div class="levels">
+      <button class="lvl" style="--c:var(--brass)" data-g="guess"><h3>🔢 Number Guess</h3><p class="range">Crack the secret number</p><p>3 levels</p><p>Hot and cold hints</p></button>
+      <button class="lvl" style="--c:var(--ice)" data-g="rps"><h3>✊ Rock Paper Scissors</h3><p class="range">First to 5 wins</p><p>Beat the computer</p><p>Streak bonus</p></button>
+      <button class="lvl" style="--c:#c792ff" data-g="quiz"><h3>🧠 C Quiz</h3><p class="range">5 random questions</p><p>Questions about C</p><p>Streak bonus</p></button>
+    </div>
+  </section>
+
+  <!-- NUMBER GUESS: LEVEL MENU -->
+  <section class="card hidden" id="menu">
+    <button class="ghost" id="menuBack">Back to Game Zone</button>
+    <div class="intro">
+      <h2>Choose your level</h2>
+      <p>The computer picks a secret number. Find it before your tries run out.</p>
+    </div>
+    <div class="levels">
+      <button class="lvl" style="--c:var(--mint)" data-l="1"><h3>Easy</h3><p class="range">1 to 20</p><p>6 tries</p><p>Score x1</p></button>
+      <button class="lvl" style="--c:var(--brass)" data-l="2"><h3>Medium</h3><p class="range">1 to 50</p><p>7 tries</p><p>Score x2</p></button>
+      <button class="lvl" style="--c:var(--coral)" data-l="3"><h3>Hard</h3><p class="range">1 to 100</p><p>8 tries</p><p>Score x3</p></button>
+    </div>
+  </section>
+
+  <!-- GAME -->
+  <section class="card hidden" id="play">
+    <div class="top">
+      <div class="badge" id="badge">Easy<span id="rng">1 to 20</span></div>
+      <button class="ghost" id="back">Change level</button>
+    </div>
+    <div class="pips" id="pips"></div>
+    <div class="tries" id="tries"></div>
+
+    <div class="big" id="big">?</div>
+    <input type="range" id="slider" aria-label="Pick a number with the slider">
+
+    <div class="ctrl">
+      <button class="step" id="minus" aria-label="Minus one">−</button>
+      <input type="number" id="num" inputmode="numeric" placeholder="?" aria-label="Your guess">
+      <button class="step" id="plus" aria-label="Plus one">+</button>
+      <button id="go">Guess</button>
+    </div>
+
+    <div class="msg" id="msg" aria-live="polite">Pick a number and press Guess.</div>
+    <div class="heat" id="heat"><i></i><i></i><i></i><i></i></div>
+    <div class="heatlbl" id="heatlbl"></div>
+
+    <div class="line" id="line"><div class="track"></div><div class="zone" id="zone"></div></div>
+    <div class="ends"><span id="eMin">1</span><span id="eMax">20</span></div>
+    <div class="cap">Green bar = numbers that can still be the answer</div>
+    <div class="hist" id="hist"></div>
+  </section>
+
+  <!-- ROCK PAPER SCISSORS -->
+  <section class="card hidden" id="rps" style="--c:#7cc8ff">
+    <div class="top">
+      <div class="badge">Rock Paper Scissors<span>First to 5 wins</span></div>
+      <button class="ghost" id="rpsHome">Back to Game Zone</button>
+    </div>
+    <div class="score">
+      <div><b id="rpY">0</b><i>You</i></div>
+      <div><b id="rpD">0</b><i>Draws</i></div>
+      <div><b id="rpC">0</b><i>Computer</i></div>
+    </div>
+    <div class="arena">
+      <div class="hand" id="hY">✊</div><div class="vs">VS</div><div class="hand" id="hC">✊</div>
+    </div>
+    <div class="msg" id="rMsg" aria-live="polite">Choose your move.</div>
+    <div class="streak" id="rStreak"></div>
+    <div class="ctrl">
+      <button class="move" data-m="1">✊<span>Rock</span></button>
+      <button class="move" data-m="2">✋<span>Paper</span></button>
+      <button class="move" data-m="3">✌️<span>Scissors</span></button>
+    </div>
+  </section>
+
+  <!-- QUIZ -->
+  <section class="card hidden" id="quiz" style="--c:#c792ff">
+    <div class="top">
+      <div class="badge">C Quiz<span id="qInfo"></span></div>
+      <button class="ghost" id="quizHome">Back to Game Zone</button>
+    </div>
+    <div class="qbar" id="qbar"></div>
+    <div class="qtext" id="qtext">Loading question...</div>
+    <div class="opts" id="opts"></div>
+    <div class="msg" id="qMsg" aria-live="polite"></div>
+  </section>
+</div>
+
+<div class="overlay hidden" id="over">
+  <div class="result" id="result">
+    <h2 id="rTitle"></h2>
+    <div class="pts" id="rPts"></div>
+    <p id="rText"></p>
+    <div class="row">
+      <button class="primary" id="again">Play again</button>
+      <button class="second" id="change">Change level</button>
+    </div>
+  </div>
+</div>
+<script src="c-bridge.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const NAMES = {1:'Easy', 2:'Medium', 3:'Hard'};
+const COLORS = {1:'#3ddc97', 2:'#f2b84b', 3:'#ff6b81'};
+const HEATTXT = ['Cold. Far away.', 'Cool. Getting closer.', 'Warm. Close!', 'Burning hot! Almost there!'];
+const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+let S = {level:1, min:1, max:20, maxA:6, left:6, lo:1, hi:20, busy:false, over:true, guesses:[]};
+let soundOn = true, actx = null;
+
+/* ---------- floating digits ---------- */
+for (let i = 0; i < 18; i++) {
+  const s = document.createElement('span');
+  s.textContent = Math.floor(Math.random() * 100);
+  s.style.left = Math.random() * 100 + '%';
+  s.style.fontSize = (30 + Math.random() * 90) + 'px';
+  s.style.animationDuration = (14 + Math.random() * 18) + 's';
+  s.style.animationDelay = (-Math.random() * 30) + 's';
+  $('bg').appendChild(s);
+}
+
+/* ---------- sound ---------- */
+function tone(f, d = 0.12, type = 'sine', delay = 0) {
+  if (!soundOn) return;
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = actx.createOscillator(), g = actx.createGain();
+    const t = actx.currentTime + delay;
+    o.type = type; o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.15, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    o.connect(g); g.connect(actx.destination);
+    o.start(t); o.stop(t + d + 0.02);
+  } catch (e) {}
+}
+$('snd').onclick = () => { soundOn = !soundOn; $('snd').textContent = soundOn ? '🔊' : '🔇'; tone(600); };
+
+/* ---------- helpers ---------- */
+function toast(text) {
+  const t = document.createElement('div');
+  t.className = 'toast'; t.textContent = text;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 3500);
+}
+function say(text, cls) { const m = $('msg'); m.textContent = text; m.className = 'msg ' + (cls || ''); }
+function shake() {
+  if (reduce) return;
+  const c = $('play'); c.classList.remove('shake'); void c.offsetWidth; c.classList.add('shake');
+}
+function setStat(id, val) {
+  const el = $(id);
+  if (el.textContent !== String(val)) { el.textContent = val; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
+}
+function showStats(score, wins, played, best) {
+  setStat('sScore', score); setStat('sWins', wins); setStat('sPlayed', played); setStat('sBest', best);
+}
+
+// /* ---------- talk to C (through server.js) ---------- */
+// async function api(cmd) {
+//   try {
+//     const r = await fetch('/play', {method:'POST', body:cmd});
+//     const t = (await r.text()).trim();
+//     if (!r.ok || t.startsWith('ERROR')) throw new Error(t.replace('ERROR|', '') || 'Server error');
+//     return t.split('|');
+//   } catch (e) {
+//     toast(e.name === 'TypeError' ? 'Server is not running. Run: node server.js' : e.message);
+//     return null;
+//   }
+// }
+
+/* ---------- rendering ---------- */
+function pos(v) { return (v - S.min) / (S.max - S.min) * 100; }
+function renderPips() {
+  let h = '';
+  for (let i = 0; i < S.maxA; i++) h += '<span class="pip' + (i < S.left ? '' : ' used') + '"></span>';
+  $('pips').innerHTML = h;
+  $('tries').textContent = S.left + (S.left === 1 ? ' try left' : ' tries left');
+}
+function renderLine() {
+  const z = $('zone');
+  z.style.left = pos(S.lo) + '%';
+  z.style.width = Math.max(pos(S.hi) - pos(S.lo), 1.5) + '%';
+  document.querySelectorAll('.dot').forEach(d => d.remove());
+  S.guesses.forEach(g => {
+    const d = document.createElement('div');
+    d.className = 'dot ' + g.dir; d.style.left = pos(g.n) + '%'; d.title = g.n;
+    $('line').appendChild(d);
+  });
+}
+function renderHist() {
+  $('hist').innerHTML = S.guesses.map(g =>
+    '<span class="hc ' + g.dir + '">' + g.n + (g.dir === 'high' ? ' too high' : g.dir === 'low' ? ' too low' : ' correct') + '</span>').join('');
+}
+function renderHeat(h) {
+  document.querySelectorAll('#heat i').forEach((el, i) => { el.className = i <= h ? 'on' + h : ''; });
+  $('heatlbl').textContent = h === null ? '' : HEATTXT[h];
+}
+function updateBig() {
+  const v = $('num').value;
+  $('big').textContent = v === '' ? '?' : v;
+  const b = $('big'); b.classList.remove('tick'); void b.offsetWidth; b.classList.add('tick');
+}
+
+/* ---------- screens ---------- */
+const SECTIONS = ['hub', 'menu', 'play', 'rps', 'quiz', 'over'];
+function show(id) {
+  SECTIONS.forEach(s => $(s).classList.add('hidden'));
+  $(id).classList.remove('hidden');
+}
+function showMenu() { show('menu'); }
+async function startLevel(l) {
+  if (S.busy) return;
+  S.busy = true;
+  const p = await api('GUESS START ' + l);
+  S.busy = false;
+  if (!p || p[0] !== 'START') return;
+  S = {level:+p[1], min:+p[2], max:+p[3], maxA:+p[4], left:+p[4], lo:+p[2], hi:+p[3], busy:false, over:false, guesses:[]};
+  const col = COLORS[S.level];
+  $('play').style.setProperty('--c', col);
+  $('result').style.setProperty('--c', col);
+  $('badge').innerHTML = NAMES[S.level] + '<span>' + S.min + ' to ' + S.max + '</span>';
+  $('eMin').textContent = S.min; $('eMax').textContent = S.max;
+  $('slider').min = S.min; $('slider').max = S.max; $('slider').value = Math.round((S.min + S.max) / 2);
+  $('num').min = S.min; $('num').max = S.max; $('num').value = '';
+  $('big').textContent = '?';
+  say('Pick a number and press Guess.', '');
+  renderHeat(null); renderPips(); renderLine(); renderHist();
+  $('menu').classList.add('hidden'); $('over').classList.add('hidden'); $('play').classList.remove('hidden');
+  $('num').focus();
+  tone(440, .1); tone(660, .12, 'sine', .1);
+}
+
+let resAgain = () => {}, resChange = () => {};
+function showResult(win, title, pts, text, a, c, cLabel) {
+  resAgain = a || (() => startLevel(S.level));
+  resChange = c || showMenu;
+  $('change').textContent = cLabel || 'Change level';
+  $('rTitle').textContent = title;
+  $('rPts').textContent = pts;
+  $('rText').textContent = text;
+  $('result').style.setProperty('--c', win ? '#3ddc97' : '#ff6b81');
+  $('over').classList.remove('hidden');
+  $('again').focus();
+}
+
+/* ---------- confetti ---------- */
+function confetti() {
+  if (reduce) return;
+  const c = $('fx'), x = c.getContext('2d');
+  c.width = innerWidth; c.height = innerHeight;
+  const cols = ['#f2b84b', '#3ddc97', '#ff6b81', '#7cc8ff', '#ffffff'];
+  const ps = Array.from({length:150}, () => ({
+    x:innerWidth / 2, y:innerHeight * 0.45, vx:(Math.random() - .5) * 18, vy:Math.random() * -15 - 4,
+    s:Math.random() * 8 + 5, c:cols[Math.random() * cols.length | 0], r:Math.random() * 6, vr:(Math.random() - .5) * .4
+  }));
+  let f = 0;
+  (function step() {
+    x.clearRect(0, 0, c.width, c.height);
+    ps.forEach(p => {
+      p.vy += .35; p.x += p.vx; p.y += p.vy; p.r += p.vr;
+      x.save(); x.translate(p.x, p.y); x.rotate(p.r); x.fillStyle = p.c; x.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); x.restore();
+    });
+    if (++f < 200) requestAnimationFrame(step); else x.clearRect(0, 0, c.width, c.height);
+  })();
+}
+
+/* ---------- guessing ---------- */
+async function guess() {
+  if (S.busy || S.over) return;
+  const raw = $('num').value.trim();
+  if (raw === '') { say('Pick a number first.', 'bad'); tone(180, .2, 'square'); return; }
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < S.min || n > S.max) {
+    shake(); tone(180, .25, 'square');
+    say('Enter a whole number from ' + S.min + ' to ' + S.max + '.', 'bad');
+    return;
+  }
+  S.busy = true; $('go').disabled = true;
+  const p = await api('GUESS TRY ' + n);
+  S.busy = false; $('go').disabled = false;
+  if (p) handle(p, n);
+  if (!S.over) $('num').focus();
+}
+
+function handle(p, n) {
+  const kind = p[0];
+  if (kind === 'WRONG') {
+    const low = p[1] === 'LOW';
+    S.left = +p[2];
+    if (low) S.lo = Math.max(S.lo, n + 1); else S.hi = Math.min(S.hi, n - 1);
+    S.guesses.push({n:n, dir:low ? 'low' : 'high'});
+    say(low ? 'Too low. Go higher.' : 'Too high. Go lower.', low ? 'low' : 'high');
+    renderHeat(+p[4]); renderPips(); renderLine(); renderHist(); shake();
+    tone(low ? 300 : 220, .18, 'triangle');
+    $('num').value = ''; $('big').textContent = '?';
+  } else if (kind === 'WIN') {
+    S.over = true; S.lo = S.hi = n;
+    S.guesses.push({n:n, dir:'win'});
+    say('You cracked it!', 'win');
+    renderHeat(3); renderLine(); renderHist();
+    showStats(p[3], p[4], p[5], p[6]);
+    confetti();
+    [523, 659, 784, 1047].forEach((f, i) => tone(f, .2, 'sine', i * .12));
+    setTimeout(() => showResult(true, 'You cracked it!', '+' + p[2],
+      'The number was ' + n + '. You needed ' + p[1] + (p[1] === '1' ? ' attempt.' : ' attempts.')), 900);
+  } else if (kind === 'LOSE') {
+    S.over = true; S.left = 0;
+    say('Out of tries.', 'bad');
+    renderPips();
+    showStats(p[2], p[3], p[4], p[5]);
+    [330, 262, 196].forEach((f, i) => tone(f, .25, 'sawtooth', i * .18));
+    setTimeout(() => showResult(false, 'Out of tries', p[1], 'That was the secret number. Try again!'), 700);
+  } else if (kind === 'INVALID') {
+    say(p[1] === 'RANGE' ? 'Enter a number from ' + p[2] + ' to ' + p[3] + '.' : 'That guess was not accepted.', 'bad');
+  }
+}
+
+/* ---------- events ---------- */
+document.querySelectorAll('.lvl[data-l]').forEach(b => b.onclick = () => startLevel(+b.dataset.l));
+$('back').onclick = showMenu;
+$('change').onclick = () => resChange();
+$('again').onclick = () => resAgain();
+$('go').onclick = guess;
+$('num').addEventListener('keydown', e => { if (e.key === 'Enter') guess(); });
+$('num').addEventListener('input', () => {
+  const v = Number($('num').value);
+  if ($('num').value !== '' && Number.isFinite(v)) $('slider').value = Math.min(S.max, Math.max(S.min, v));
+  updateBig();
+});
+$('slider').addEventListener('input', () => { $('num').value = $('slider').value; updateBig(); tone(400 + Number($('slider').value) * 4, .04); });
+function nudge(d) {
+  const cur = $('num').value === '' ? Number($('slider').value) - d : Number($('num').value);
+  const v = Math.min(S.max, Math.max(S.min, cur + d));
+  $('num').value = v; $('slider').value = v; updateBig(); tone(500, .05);
+}
+$('minus').onclick = () => nudge(-1);
+$('plus').onclick = () => nudge(1);
+
+/* ================= HOME + ROCK PAPER SCISSORS + QUIZ ================= */
+let quizToken = 0, rpsBusy = false, qLocked = true;
+const HANDS = ['', '✊', '✋', '✌️'];
+
+function goHub() { quizToken++; show('hub'); }
+document.querySelectorAll('[data-g]').forEach(b => b.onclick = () => {
+  const g = b.dataset.g;
+  if (g === 'guess') show('menu'); else if (g === 'rps') rpsEnter(); else quizEnter();
+});
+['menuBack', 'rpsHome', 'quizHome', 'home'].forEach(id => $(id).onclick = goHub);
+$('home').addEventListener('keydown', e => { if (e.key === 'Enter') goHub(); });
+
+function setMsg(id, text, cls) { const m = $(id); m.textContent = text; m.className = 'msg ' + (cls || ''); }
+
+/* ----- Rock Paper Scissors ----- */
+async function rpsEnter() {
+  show('rps');
+  const p = await api('RPS RESET');
+  if (!p) return;
+  ['rpY', 'rpD', 'rpC'].forEach(id => $(id).textContent = '0');
+  $('hY').textContent = $('hC').textContent = HANDS[1];
+  $('hY').className = $('hC').className = 'hand';
+  $('rStreak').textContent = '';
+  setMsg('rMsg', 'Choose your move.', '');
+}
+function lockMoves(v) { document.querySelectorAll('.move').forEach(b => b.disabled = v); }
+
+async function rpsPlay(m) {
+  if (rpsBusy) return;
+  rpsBusy = true; lockMoves(true);
+  const yh = $('hY'), ch = $('hC');
+  yh.className = ch.className = 'hand shaking';
+  yh.textContent = ch.textContent = HANDS[1];
+  setMsg('rMsg', 'Rock... paper... scissors...', '');
+  tone(300, .08); tone(300, .08, 'sine', .25); tone(300, .08, 'sine', .5);
+  const out = await Promise.all([api('RPS PLAY ' + m), new Promise(r => setTimeout(r, reduce ? 0 : 800))]);
+  const p = out[0];
+  rpsBusy = false; lockMoves(false);
+  yh.className = ch.className = 'hand';
+  if (!p || p[0] !== 'RPS' || $('rps').classList.contains('hidden')) return;
+
+  const res = p[1], pts = p[3], streak = +p[4], over = +p[8];
+  yh.textContent = HANDS[m]; ch.textContent = HANDS[+p[2]];
+  $('rpY').textContent = p[5]; $('rpC').textContent = p[6]; $('rpD').textContent = p[7];
+  showStats(p[9], p[10], p[11], p[12]);
+  $('rStreak').textContent = streak >= 2 ? '🔥 ' + streak + ' wins in a row' : '';
+
+  if (res === 'WIN') {
+    yh.classList.add('win'); setMsg('rMsg', 'You win this round! +' + pts, 'win'); tone(660, .15); tone(880, .15, 'sine', .12);
+  } else if (res === 'LOSE') {
+    ch.classList.add('win'); yh.classList.add('lose'); setMsg('rMsg', 'Computer wins this round.', 'bad'); tone(220, .25, 'sawtooth'); shake2();
+  } else {
+    setMsg('rMsg', 'Draw. Go again.', ''); tone(400, .15);
+  }
+
+  if (over === 1) {
+    confetti();
+    [523, 659, 784, 1047].forEach((f, i) => tone(f, .2, 'sine', i * .12));
+    setTimeout(() => showResult(true, 'You won the match!', '+' + pts, 'You reached 5 wins first. Match bonus included.', rpsEnter, goHub, 'Back to Game Zone'), 1100);
+  } else if (over === 2) {
+    setTimeout(() => showResult(false, 'Computer won the match', '', 'The computer reached 5 wins first. Want a rematch?', rpsEnter, goHub, 'Back to Game Zone'), 1100);
+  }
+}
+function shake2() {
+  if (reduce) return;
+  const c = $('rps'); c.classList.remove('shake'); void c.offsetWidth; c.classList.add('shake');
+}
+document.querySelectorAll('.move').forEach(b => b.onclick = () => rpsPlay(+b.dataset.m));
+
+/* ----- Quiz ----- */
+async function quizEnter() {
+  quizToken++;
+  show('quiz');
+  qLocked = true;
+  $('qtext').textContent = 'Loading question...'; $('opts').innerHTML = ''; setMsg('qMsg', '', '');
+  const p = await api('QUIZ START');
+  if (p && p[0] === 'QUESTION') renderQ(p);
+}
+function renderQ(p) {
+  const no = +p[1], total = +p[2];
+  $('qInfo').textContent = 'Question ' + no + ' of ' + total;
+  let bar = '';
+  for (let i = 0; i < total; i++) bar += '<i class="' + (i < no - 1 ? 'done' : i === no - 1 ? 'now' : '') + '"></i>';
+  $('qbar').innerHTML = bar;
+  $('qtext').textContent = p[3];
+  $('opts').innerHTML = '';
+  for (let k = 0; k < 4; k++) {
+    const b = document.createElement('button');
+    b.className = 'opt'; b.dataset.k = k + 1; b.textContent = (k + 1) + '.  ' + p[4 + k];
+    b.onclick = () => quizAnswer(k + 1);
+    $('opts').appendChild(b);
+  }
+  setMsg('qMsg', 'Pick an answer. You can also press 1, 2, 3 or 4.', '');
+  qLocked = false;
+}
+async function quizAnswer(n) {
+  if (qLocked) return;
+  qLocked = true;
+  const t = quizToken;
+  const p = await api('QUIZ ANSWER ' + n);
+  if (!p || p[0] !== 'ANSWER') { qLocked = false; return; }
+  const ok = p[1] === 'CORRECT', right = +p[2];
+  document.querySelectorAll('.opt').forEach(b => {
+    const k = +b.dataset.k;
+    b.disabled = true;
+    b.classList.add(k === right ? 'right' : (k === n ? 'wrong' : 'dim'));
+  });
+  showStats(p[6], p[7], p[8], p[9]);
+  if (ok) {
+    setMsg('qMsg', 'Correct! +' + p[3] + (+p[5] > 1 ? '   Streak x' + p[5] : ''), 'win');
+    tone(660, .12); tone(880, .15, 'sine', .1);
+  } else {
+    setMsg('qMsg', 'Not quite. The right answer is option ' + right + '.', 'bad');
+    tone(200, .3, 'sawtooth'); const c = $('quiz'); if (!reduce) { c.classList.remove('shake'); void c.offsetWidth; c.classList.add('shake'); }
+  }
+  setTimeout(() => { if (t === quizToken) quizNext(); }, 1700);
+}
+async function quizNext() {
+  const p = await api('QUIZ NEXT');
+  if (!p || $('quiz').classList.contains('hidden')) return;
+  if (p[0] === 'QUESTION') renderQ(p);
+  else if (p[0] === 'QUIZEND') {
+    const c = +p[1], win = c >= 3;
+    showStats(p[4], p[5], p[6], p[7]);
+    if (win) { confetti(); [523, 659, 784, 1047].forEach((f, i) => tone(f, .2, 'sine', i * .12)); }
+    showResult(win, win ? 'Quiz complete!' : 'Keep practicing', p[3],
+      'You got ' + c + ' of ' + p[2] + ' correct. Quiz score: ' + p[3] + '.', quizEnter, goHub, 'Back to Game Zone');
+  }
+}
+document.addEventListener('keydown', e => {
+  if (!$('quiz').classList.contains('hidden') && '1234'.includes(e.key) && e.key !== '') quizAnswer(+e.key);
+});
+
+/* load the scoreboard from C when the page opens */
+api('STATS').then(p => { if (p && p[0] === 'STATS') showStats(p[1], p[2], p[3], p[4]); });
+</script>
+</body>
+</html>
